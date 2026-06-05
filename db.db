@@ -1,0 +1,45 @@
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+CREATE TABLE tenants (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subdomain     VARCHAR(63) NOT NULL UNIQUE,
+  custom_domain VARCHAR(253) UNIQUE,
+  plan          VARCHAR(32) NOT NULL DEFAULT 'free',
+  status        VARCHAR(16) NOT NULL DEFAULT 'active',
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_tenants_subdomain ON tenants(subdomain);
+
+CREATE TABLE users (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  email         VARCHAR(255) NOT NULL,
+  password_hash TEXT NOT NULL,
+  role          VARCHAR(32) NOT NULL DEFAULT 'staff',
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(tenant_id, email)
+);
+CREATE INDEX idx_users_tenant ON users(tenant_id);
+
+CREATE TABLE products (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id   UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  description TEXT,
+  price_cents INTEGER NOT NULL CHECK(price_cents >= 0),
+  stock       INTEGER NOT NULL DEFAULT 0,
+  active      BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_products_tenant ON products(tenant_id);
+
+CREATE TABLE orders (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id   UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  user_id     UUID REFERENCES users(id),
+  total_cents INTEGER NOT NULL,
+  status      VARCHAR(32) NOT NULL DEFAULT 'pending',
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_orders_tenant ON orders(tenant_id);
+EOF
